@@ -16,6 +16,13 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, 
 
 JESSE_PATH = "/root/jesse-ai"
 
+def get_db():
+    try:
+        conn = psycopg2.connect(host="127.0.0.1", port=5432, user="jesse", password="jesse123", database="jesse")
+        return conn
+    except:
+        return None
+
 def init_db():
     conn = get_db()
     if not conn:
@@ -32,13 +39,6 @@ def init_db():
         pass
 
 init_db()
-
-def get_db():
-    try:
-        conn = psycopg2.connect(host="127.0.0.1", port=5432, user="jesse", password="jesse123", database="jesse")
-        return conn
-    except:
-        return None
 
 def load_config():
     config = {"api_key": "", "api_secret": "", "testnet": True, "balance": 10000, "leverage": 3, "exchange": "Binance", "llm_api_key": "", "llm_url": "", "llm_model": "", "llm_api_format": "anthropic", "llm_has_key": False}
