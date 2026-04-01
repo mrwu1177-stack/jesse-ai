@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Jesse AI - Trading System</title>
+<script src="https://cdn.jsdelivr.net/npm/vue@3.4.21/dist/vue.global.prod.js"></script>
+<script src="https://unpkg.com/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+* {margin:0;padding:0;box-sizing:border-box}
+html,body,#app {height:100%}
+body {font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0d1117;color:#c9d1d9}
+.app-container {display:flex;height:100vh}
+.sidebar {width:220px;background:#161b22;border-right:1px solid #30363d;flex-shrink:0;display:flex;flex-direction:column}
+.sidebar-header {padding:20px;border-bottom:1px solid #30363d}
+.sidebar-title {font-size:20px;color:#58a6ff;font-weight:600}
+.sidebar-subtitle {font-size:12px;color:#8b949e;margin-top:4px}
+.sidebar-nav {flex:1;padding:10px 0;overflow-y:auto}
+.nav-item {padding:12px 20px;cursor:pointer;display:flex;align-items:center;gap:12px;color:#8b949e;transition:all 0.2s;border-left:3px solid transparent}
+.nav-item:hover {background:#21262d;color:#c9d1d9}
+.nav-item.active {background:#21262d;color:#58a6ff;border-left-color:#58a6ff}
+.nav-icon {font-size:18px;width:24px;text-align:center}
+.main-content {flex:1;padding:20px;overflow-y:auto;background:#0d1117}
+.page-header {display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+.page-title {font-size:24px;font-weight:600}
+.card {background:#161b22;border:1px solid #30363d;border-radius:8px;margin-bottom:16px}
+.card-header {padding:12px 16px;border-bottom:1px solid #30363d;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.card-body {padding:16px}
+.form-group {margin-bottom:16px}
+.form-label {display:block;margin-bottom:6px;color:#8b949e;font-size:13px}
+.form-control {width:100%;padding:8px 12px;background:#21262d;border:1px solid #30363d;border-radius:6px;color:#c9d1d9;font-size:14px}
+.form-control:focus {outline:none;border-color:#58a6ff}
+select.form-control {cursor:pointer}
+.btn {padding:8px 16px;border-radius:6px;border:none;cursor:pointer;font-size:14px;font-weight:500;transition:all 0.2s}
+.btn-primary {background:#58a6ff;color:#fff}
+.btn-primary:hover {background:#4393e6}
+.btn-success {background:#3fb950;color:#fff}
+.btn-success:hover {background:#34a045}
+.btn-danger {background:#f85149;color:#fff}
+.btn:disabled {opacity:0.5;cursor:not-allowed}
+table {width:100%;border-collapse:collapse}
+th,td {padding:10px 12px;text-align:left;border-bottom:1px solid #30363d}
+th {color:#8b949e;font-weight:500;font-size:12px;text-transform:uppercase}
+.grid-2 {display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.grid-3 {display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.grid-4 {display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.stat-card {background:#161b22;border:1px solid #30363d;border-radius:8px;padding:16px}
+.stat-value {font-size:28px;font-weight:600;color:#58a6ff}
+.stat-label {font-size:12px;color:#8b949e;margin-top:4px}
+.stat-value.positive {color:#3fb950}
+.stat-value.negative {color:#f85149}
+pre {background:#21262d;padding:12px;border-radius:6px;overflow-x:auto;font-size:13px;line-height:1.5;white-space:pre-wrap}
+.loading {padding:40px;text-align:center;color:#8b949e}
+.error-box {background:rgba(248,81,73,0.1);border:1px solid #f85149;border-radius:6px;padding:12px;color:#f85149}
+.success-box {background:rgba(63,185,80,0.1);border:1px solid #3fb950;border-radius:6px;padding:12px;color:#3fb950}
+textarea.form-control {min-height:100px;resize:vertical}
+#chart-container {width:100%;height:400px;background:#161b22;border-radius:8px}
+.tag {display:inline-block;padding:2px 8px;border-radius:4px;font-size:12px;margin-right:4px}
+.tag-long {background:rgba(63,185,80,0.2);color:#3fb950}
+.tag-short {background:rgba(248,81,73,0.2);color:#f85149}
+.flex {display:flex}
+.gap-2 {gap:8px}
+.mt-2 {margin-top:8px}
+.mb-2 {margin-bottom:8px}
+</style>
+</head>
+<body>
+<div id="app">
+<div class="app-container">
+<aside class="sidebar">
+<div class="sidebar-header">
+<div class="sidebar-title">Jesse AI</div>
+<div class="sidebar-subtitle">\u4ea4\u6613\u7b56\u7565\u8bad\u7ec3\u7cfb\u7edf</div>
+</div>
+<nav class="sidebar-nav">
+<div v-for="item in navItems" :key="item.id" :class="['nav-item',{active:currentPage===item.id}]" @click="currentPage=item.id">
+<span class="nav-icon">{{item.icon}}</span>
+<span>{{item.label}}</span>
+</div>
+</nav>
+</aside>
+
+<main class="main-content">
+
+<!-- Dashboard -->
+<div v-if="currentPage==='dashboard'">
+<div class="page-header"><h1 class="page-title">{{t.dashboard}}</h1></div>
+<div class="grid-4 mb-2">
+<div class="stat-card"><div class="stat-value">{{stats.totalStrategies}}</div><div class="stat-label">{{t.strategies}}</div></div>
+<div class="stat-card"><div class="stat-value">{{stats.totalBacktests}}</div><div class="stat-label">{{t.backtests}}</div></div>
+<div class="stat-card"><div class="stat-value">{{stats.totalCandles}}</div><div class="stat-label">{{t.candles}}</div></div>
+<div class="stat-card"><div class="stat-value">{{stats.activeRoutes}}</div><div class="stat-label">{{t.routes}}</div></div>
+</div>
+<div class="grid-2">
+<div class="card"><div class="card-header">{{t.systemStatus}}</div><div class="card-body">
+<table><tr><td>{{t.backend}}</td><td><span style="color:#3fb950">{{t.running}}</span></td></tr>
+<tr><td>{{t.database}}</td><td><span style="color:#3fb950">PostgreSQL</span></td></tr>
+<tr><td>Redis</td><td><span style="color:#3fb950">{{t.connected}}</span></td></tr>
+<tr><td>LLM API</td><td><span :style="{color:config.llm_has_key?'#3fb950':'#d29922'}">{{config.llm_has_key?t.configured:t.notConfigured}}</span></td></tr></table>
+</div></div>
+<div class="card"><div class="card-header">{{t.quickStart}}</div><div class="card-body">
+<ol style="color:#8b949e;padding-left:20px;line-height:2">
+<li>{{t.step1}}</li>
+<li>{{t.step2}}</li>
+<li>{{t.step3}}</li>
+<li>{{t.step4}}</li>
+<li>{{t.step5}}</li>
+</ol>
+</div></div>
+</div>
+</div>
+
+<!-- Backtest -->
+<div v-if="currentPage==='backtest'">
+<div class="page-header"><h1 class="page-title">{{t.backtest}}</h1></div>
+<div class="card"><div class="card-header">{{t.configuration}}</div><div class="card-body">
+<div class="grid-2">
+<div class="form-group"><label class="form-label">{{t.symbol}}</label><select v-model="form.symbol" class="form-control"><option value="BTCUSDT">BTC/USDT</option><option value="ETHUSDT">ETH/USDT</option><option value="SOLUSDT">SOL/USDT</option></select></div>
+<div class="form-group"><label class="form-label">{{t.strategy}}</label><select v-model="form.strategy" class="form-control"><option v-for="s in strategies" :key="s" :value="s">{{s}}</option></select></div>
+<div class="form-group"><label class="form-label">{{t.timeframe}}</label><select v-model="form.timeframe" class="form-control"><option value="1m">1m</option><option value="5m">5m</option><option value="15m">15m</option><option value="1h">1h</option><option value="4h">4h</option></select></div>
+<div class="form-group"><label class="form-label">{{t.startDate}}</label><input type="date" v-model="form.startDate" class="form-control"></div>
+<div class="form-group"><label class="form-label">{{t.endDate}}</label><input type="date" v-model="form.endDate" class="form-control"></div>
+</div>
+<button class="btn btn-primary" @click="runBacktest" :disabled="loading">{{loading?t.running2:t.startBacktest}}</button>
+</div></div>
+
+<div v-if="result" class="card"><div class="card-header">{{t.results}}</div><div class="card-body">
+<div class="grid-4 mb-2">
+<div class="stat-card"><div class="stat-value" :class="result.totalReturn>=0?'positive':'negative'">{{result.totalReturn>=0?'+':''}}{{result.totalReturn?.toFixed(2)}}%</div><div class="stat-label">{{t.totalReturn}}</div></div>
+<div class="stat-card"><div class="stat-value">{{result.totalTrades}}</div><div class="stat-label">{{t.totalTrades}}</div></div>
+<div class="stat-card"><div class="stat-value">{{result.winRate?.toFixed(1)}}%</div><div class="stat-label">{{t.winRate}}</div></div>
+<div class="stat-card"><div class="stat-value">{{result.duration}}</div><div class="stat-label">{{t.candles2}}</div></div>
+</div>
+<div id="chart-container"></div>
+</div></div>
+
+<div v-if="trades.length" class="card"><div class="card-header">{{t.tradeHistory}} ({{trades.length}})</div><div class="card-body">
+<table><thead><tr><th>{{t.time}}</th><th>{{t.type}}</th><th>{{t.price}}</th><th>{{t.pnl}}</th></tr></thead>
+<tbody><tr v-for="t in trades" :key="t.time"><td>{{new Date(t.time).toLocaleString()}}</td><td><span :class="['tag',t.type==='long'?'tag-long':'tag-short']">{{t.type==='long'?t.buy:t.sell}}</span></td><td>${{t.price?.toFixed(2)}}</td><td :style="{color:t.pnl>=0?'#3fb950':'#f85149'}">{{t.pnl>=0?'+':''}}{{t.pnl?.toFixed(2)}}</td></tr></tbody></table>
+</div></div>
+
+<div class="card"><div class="card-header">{{t.history}}</div><div class="card-body">
+<div v-if="sessions.length===0" class="loading">{{t.noHistory}}</div>
+<table v-else><thead><tr><th>{{t.date}}</th><th>{{t.symbol}}</th><th>{{t.strategy}}</th><th>{{t.return}}</th><th>{{t.trades}}</th></tr></thead>
+<tbody><tr v-for="s in sessions" :key="s.id"><td>{{new Date(s.created_at).toLocaleDateString()}}</td><td>{{s.symbol}}</td><td>{{s.strategy}}</td><td :style="{color:s.total_return>=0?'#3fb950':'#f85149'}">{{s.total_return>=0?'+':''}}{{s.total_return?.toFixed(2)}}%</td><td>{{s.total_trades}}</td></tr></tbody></table>
+</div></div>
+</div>
+
+<!-- Strategies -->
+<div v-if="currentPage==='strategies'">
+<div class="page-header"><h1 class="page-title">{{t.strategies}}</h1></div>
+<div class="card"><div class="card-header">{{t.strategyList}}</div><div class="card-body">
+<div v-if="strategiesList.length===0" class="loading">{{t.noStrategies}}</div>
+<table v-else><thead><tr><th>{{t.name}}</th><th>{{t.type}}</th><th>{{t.action}}</th></tr></thead>
+<tbody><tr v-for="s in strategiesList" :key="s.name"><td>{{s.name}}</td><td><span class="tag tag-long">{{t.custom}}</span></td><td><button class="btn btn-primary" style="padding:4px 12px;font-size:12px" @click="viewStrategy(s)">{{t.view}}</button></td></tr></tbody></table>
+</div></div>
+<div v-if="selectedStrategy" class="card"><div class="card-header">{{t.code}}: {{selectedStrategy.name}}</div><div class="card-body"><pre>{{selectedStrategy.code}}</pre></div></div>
+</div>
+
+<!-- AI Generator -->
+<div v-if="currentPage==='ai'">
+<div class="page-header"><h1 class="page-title">{{t.aiGenerator}}</h1></div>
+<div class="card"><div class="card-header">{{t.generateStrategy}}</div><div class="card-body">
+<div class="form-group"><label class="form-label">{{t.describe}}</label>
+<textarea v-model="aiPrompt" class="form-control" placeholder="e.g., Create an RSI strategy that buys when RSI < 30 and sells when RSI > 70"></textarea></div>
+<button class="btn btn-primary" @click="generateStrategy" :disabled="loading || !config.llm_has_key">{{t.generate}}</button>
+<div v-if="!config.llm_has_key" class="error-box mt-2">{{t.pleaseConfigLLM}}</div>
+</div></div>
+<div v-if="aiLoading" class="card"><div class="card-body loading">{{t.generating}}</div></div>
+<div v-if="aiResult" class="card"><div class="card-header">{{t.generated}}: {{aiResult.name}}</div><div class="card-body"><pre>{{aiResult.code}}</pre><button class="btn btn-success mt-2" @click="saveAiStrategy">{{t.save}}</button></div></div>
+<div v-if="aiError" class="card"><div class="card-body error-box">{{aiError}}</div></div>
+</div>
+
+<!-- Routes -->
+<div v-if="currentPage==='routes'">
+<div class="page-header"><h1 class="page-title">{{t.routes}}</h1></div>
+<div class="card"><div class="card-header">{{t.currentRoutes}}</div><div class="card-body">
+<div v-if="routes.length===0" class="loading">{{t.noRoutes}}</div>
+<table v-else><thead><tr><th>{{t.exchange}}</th><th>{{t.symbol}}</th><th>{{t.strategy}}</th><th>{{t.timeframe}}</th></tr></thead>
+<tbody><tr v-for="r in routes" :key="r.symbol+r.strategy"><td>{{r.exchange}}</td><td>{{r.symbol}}</td><td>{{r.strategy}}</td><td>{{r.timeframe}}</td></tr></tbody></table>
+</div></div>
+<div class="card"><div class="card-header">{{t.addRoute}}</div><div class="card-body">
+<div class="grid-2">
+<div class="form-group"><label class="form-label">{{t.exchange}}</label><select v-model="newRoute.exchange" class="form-control"><option value="Binance">Binance</option></select></div>
+<div class="form-group"><label class="form-label">{{t.symbol}}</label><select v-model="newRoute.symbol" class="form-control"><option value="BTCUSDT">BTC/USDT</option><option value="ETHUSDT">ETH/USDT</option><option value="SOLUSDT">SOL/USDT</option></select></div>
+<div class="form-group"><label class="form-label">{{t.strategy}}</label><select v-model="newRoute.strategy" class="form-control"><option v-for="s in strategies" :key="s" :value="s">{{s}}</option></select></div>
+<div class="form-group"><label class="form-label">{{t.timeframe}}</label><select v-model="newRoute.timeframe" class="form-control"><option value="1m">1m</option><option value="5m">5m</option><option value="15m">15m</option><option value="1h">1h</option></select></div>
+</div>
+<button class="btn btn-primary" @click="addRoute">{{t.add}}</button>
+</div></div>
+</div>
+
+<!-- Indicators -->
+<div v-if="currentPage==='indicators'">
+<div class="page-header"><h1 class="page-title">{{t.indicators}}</h1></div>
+<div class="card"><div class="card-header">{{t.availableIndicators}}</div><div class="card-body">
+<table><thead><tr><th>{{t.name}}</th><th>{{t.fullName}}</th><th>{{t.category}}</th></tr></thead>
+<tbody><tr v-for="i in indicators" :key="i.name"><td><strong>{{i.name}}</strong></td><td>{{i.full_name}}</td><td>{{i.category}}</td></tr></tbody></table>
+</div></div>
+<div class="card"><div class="card-header">{{t.usage}}</div><div class="card-body"><pre>import jesse.indicators as ta
+
+class MyStrategy(Strategy):
+    @property
+    def indicators(self):
+        return {
+            'rsi': ta.rsi(self.candles, period=14),
+            'ema20': ta.ema(self.candles, period=20),
+            'macd': ta.macd(self.candles, fast=12, slow=26, signal=9),
+        }
+    
+    def should_long(self) -> bool:
+        return self.indicators['rsi'] < 30</pre></div></div>
+</div>
+
+<!-- Live Trading (实盘) -->
+<div v-if="currentPage==='live'">
+<div class="page-header"><h1 class="page-title">{{t.liveTrading}}</h1></div>
+<div class="card"><div class="card-header">{{t.activeSessions}}</div><div class="card-body">
+<div v-if="liveSessions.length===0" class="loading">{{t.noSessions}}</div>
+<table v-else><thead><tr><th>{{t.symbol}}</th><th>{{t.strategy}}</th><th>{{t.mode}}</th><th>{{t.status}}</th><th>{{t.balance}}</th><th>{{t.action}}</th></tr></thead>
+<tbody><tr v-for="s in liveSessions" :key="s.id"><td>{{s.symbol}}</td><td>{{s.strategy}}</td><td><span class="tag tag-long">{{t.live}}</span></td><td :style="{color:s.status==='running'?'#3fb950':'#f85149'}">{{s.status==='running'?t.active:t.stopped}}</td><td>${{s.balance}}</td><td><button class="btn btn-danger" style="padding:4px 12px;font-size:12px" @click="stopSession(s.id)">{{t.stop}}</button></td></tr></tbody></table>
+</div></div>
+<div class="card"><div class="card-header">{{t.startSession}}</div><div class="card-body">
+<div class="grid-2">
+<div class="form-group"><label class="form-label">{{t.exchange}}</label><select v-model="form.exchange" class="form-control"><option value="Binance">Binance</option></select></div>
+<div class="form-group"><label class="form-label">{{t.symbol}}</label><select v-model="form.symbol" class="form-control"><option value="BTCUSDT">BTC/USDT</option><option value="ETHUSDT">ETH/USDT</option></select></div>
+<div class="form-group"><label class="form-label">{{t.strategy}}</label><select v-model="form.strategy" class="form-control"><option v-for="s in strategies" :key="s" :value="s">{{s}}</option></select></div>
+<div class="form-group"><label class="form-label">{{t.timeframe}}</label><select v-model="form.timeframe" class="form-control"><option value="1m">1m</option><option value="5m">5m</option><option value="15m">15m</option><option value="1h">1h</option></select></div>
+</div>
+<button class="btn btn-success" @click="startLiveSession('live')" :disabled="loading">{{loading?t.running2:t.start}}</button>
+</div></div>
+<div v-if="liveOrders.length" class="card"><div class="card-header">{{t.orders}}</div><div class="card-body">
+<table><thead><tr><th>{{t.time}}</th><th>{{t.symbol}}</th><th>{{t.side}}</th><th>{{t.qty}}</th><th>{{t.price}}</th><th>{{t.status}}</th></tr></thead>
+<tbody><tr v-for="o in liveOrders" :key="o.id"><td>{{new Date(o.created_at).toLocaleString()}}</td><td>{{o.symbol}}</td><td><span :class="['tag',o.side==='buy'?'tag-long':'tag-short']">{{o.side}}</span></td><td>{{o.qty}}</td><td>${{o.price}}</td><td>{{o.status}}</td></tr></tbody></table>
+</div></div>
+<div class="card"><div class="card-header" style="color:#f85149">{{t.warning}}</div><div class="card-body">
+<ul style="color:#8b949e;padding-left:20px;line-height:2">
+<li>{{t.warn1}}</li>
+<li>{{t.warn2}}</li>
+<li>{{t.warn3}}</li>
+</ul>
+</div></div>
+</div>
+
+<!-- Paper Trading (模拟实盘) -->
+<div v-if="currentPage==='paper'">
+<div class="page-header"><h1 class="page-title">{{t.paperTrading}}</h1></div>
+<div class="card"><div class="card-header">{{t.activeSessions}}</div><div class="card-body">
+<div v-if="paperSessions.length===0" class="loading">{{t.noSessions}}</div>
+<table v-else><thead><tr><th>{{t.symbol}}</th><th>{{t.strategy}}</th><th>{{t.mode}}</th><th>{{t.status}}</th><th>{{t.balance}}</th><th>{{t.action}}</th></tr></thead>
+<tbody><tr v-for="s in paperSessions" :key="s.id"><td>{{s.symbol}}</td><td>{{s.strategy}}</td><td><span class="tag" style="background:rgba(210,153,34,0.2);color:#d29922">{{t.paper}}</span></td><td :style="{color:s.status==='running'?'#3fb950':'#f85149'}">{{s.status==='running'?t.active:t.stopped}}</td><td>${{s.balance}}</td><td><button class="btn btn-danger" style="padding:4px 12px;font-size:12px" @click="stopSession(s.id)">{{t.stop}}</button></td></tr></tbody></table>
+</div></div>
+<div class="card"><div class="card-header">{{t.startSession}}</div><div class="card-body">
+<div class="grid-2">
+<div class="form-group"><label class="form-label">{{t.exchange}}</label><select v-model="form.exchange" class="form-control"><option value="Binance">Binance</option></select></div>
+<div class="form-group"><label class="form-label">{{t.symbol}}</label><select v-model="form.symbol" class="form-control"><option value="BTCUSDT">BTC/USDT</option><option value="ETHUSDT">ETH/USDT</option></select></div>
+<div class="form-group"><label class="form-label">{{t.strategy}}</label><select v-model="form.strategy" class="form-control"><option v-for="s in strategies" :key="s" :value="s">{{s}}</option></select></div>
+<div class="form-group"><label class="form-label">{{t.timeframe}}</label><select v-model="form.timeframe" class="form-control"><option value="1m">1m</option><option value="5m">5m</option><option value="15m">15m</option><option value="1h">1h</option></select></div>
+<div class="form-group"><label class="form-label">{{t.balance}}</label><input v-model="form.balance" type="number" class="form-control" placeholder="10000"></div>
+</div>
+<button class="btn btn-success" @click="startLiveSession('paper')" :disabled="loading">{{loading?t.running2:t.start}}</button>
+</div></div>
+<div v-if="liveOrders.length" class="card"><div class="card-header">{{t.orders}}</div><div class="card-body">
+<table><thead><tr><th>{{t.time}}</th><th>{{t.symbol}}</th><th>{{t.side}}</th><th>{{t.qty}}</th><th>{{t.price}}</th><th>{{t.status}}</th></tr></thead>
+<tbody><tr v-for="o in liveOrders" :key="o.id"><td>{{new Date(o.created_at).toLocaleString()}}</td><td>{{o.symbol}}</td><td><span :class="['tag',o.side==='buy'?'tag-long':'tag-short']">{{o.side}}</span></td><td>{{o.qty}}</td><td>${{o.price}}</td><td>{{o.status}}</td></tr></tbody></table>
+</div></div>
+<div class="card"><div class="card-header" style="color:#d29922">{{t.warning}}</div><div class="card-body">
+<ul style="color:#8b949e;padding-left:20px;line-height:2">
+<li>{{t.warn4}}</li>
+<li>{{t.warn5}}</li>
+<li>{{t.warn6}}</li>
+</ul>
+</div></div>
+</div>
+
+<!-- Optimization -->
+<div v-if="currentPage==='optimization'">
+<div class="page-header"><h1 class="page-title">{{t.optimization}}</h1></div>
+<div class="card"><div class="card-header">{{t.paramOptimization}}</div><div class="card-body">
+<div class="grid-2">
+<div class="form-group"><label class="form-label">{{t.symbol}}</label><select v-model="form.symbol" class="form-control"><option value="BTCUSDT">BTC/USDT</option><option value="ETHUSDT">ETH/USDT</option></select></div>
+<div class="form-group"><label class="form-label">{{t.strategy}}</label><select v-model="form.strategy" class="form-control"><option v-for="s in strategies" :key="s" :value="s">{{s}}</option></select></div>
+<div class="form-group"><label class="form-label">{{t.startDate}}</label><input type="date" v-model="form.startDate" class="form-control"></div>
+<div class="form-group"><label class="form-label">{{t.endDate}}</label><input type="date" v-model="form.endDate" class="form-control"></div>
+</div>
+<button class="btn btn-primary" @click="runOptimization" :disabled="loading">{{loading?t.running3:t.startOptimization}}</button>
+</div></div>
+<div v-if="best" class="card"><div class="card-header">{{t.bestParams}}</div><div class="card-body">
+<div class="grid-3 mb-2">
+<div class="stat-card"><div class="stat-value" :class="best.totalReturn>=0?'positive':'negative'">{{best.totalReturn>=0?'+':''}}{{best.totalReturn?.toFixed(2)}}%</div><div class="stat-label">{{t.return}}</div></div>
+<div class="stat-card"><div class="stat-value">{{best.totalTrades}}</div><div class="stat-label">{{t.trades}}</div></div>
+<div class="stat-card"><div class="stat-value">{{best.winRate?.toFixed(1)}}%</div><div class="stat-label">{{t.winRate}}</div></div>
+</div>
+<pre>{{JSON.stringify(best.params,null,2)}}</pre>
+</div></div>
+<div v-if="optResults.length" class="card"><div class="card-header">{{t.allResults}}</div><div class="card-body">
+<table><thead><tr><th>#</th><th>{{t.params}}</th><th>{{t.return}}</th><th>{{t.winRate}}</th></tr></thead>
+<tbody><tr v-for="(r,i) in optResults" :key="i"><td>{{i+1}}</td><td><pre style="margin:0;padding:0;background:transparent">{{JSON.stringify(r.params)}}</pre></td><td :style="{color:r.totalReturn>=0?'#3fb950':'#f85149'}">{{r.totalReturn>=0?'+':''}}{{r.totalReturn?.toFixed(2)}}%</td><td>{{r.winRate?.toFixed(1)}}%</td></tr></tbody></table>
+</div></div>
+</div>
+
+<!-- Monte Carlo -->
+<div v-if="currentPage==='montecarlo'">
+<div class="page-header"><h1 class="page-title">{{t.monteCarlo}}</h1></div>
+<div class="card"><div class="card-header">{{t.simulation}}</div><div class="card-body">
+<div class="grid-2">
+<div class="form-group"><label class="form-label">{{t.symbol}}</label><select v-model="form.symbol" class="form-control"><option value="BTCUSDT">BTC/USDT</option></select></div>
+<div class="form-group"><label class="form-label">{{t.strategy}}</label><select v-model="form.strategy" class="form-control"><option v-for="s in strategies" :key="s" :value="s">{{s}}</option></select></div>
+</div>
+<button class="btn btn-primary" @click="runMonteCarlo" :disabled="loading">{{loading?t.running4:t.startSimulation}}</button>
+</div></div>
+<div v-if="mcResult" class="card"><div class="card-header">{{t.results2}}</div><div class="card-body">
+<div class="grid-3">
+<div class="stat-card"><div class="stat-value negative">{{mcResult.min?.toFixed(2)}}</div><div class="stat-label">{{t.worst}}</div></div>
+<div class="stat-card"><div class="stat-value">{{mcResult.median?.toFixed(2)}}</div><div class="stat-label">{{t.median}}</div></div>
+<div class="stat-card"><div class="stat-value positive">{{mcResult.max?.toFixed(2)}}</div><div class="stat-label">{{t.best}}</div></div>
+</div>
+</div></div>
+</div>
+
+<!-- Candles -->
+<div v-if="currentPage==='candles'">
+<div class="page-header"><h1 class="page-title">{{t.importCandles}}</h1></div>
+<div class="card"><div class="card-header">{{t.importFromExchange}}</div><div class="card-body">
+<div class="grid-2">
+<div class="form-group"><label class="form-label">{{t.symbol}}</label><select v-model="form.symbol" class="form-control"><option value="BTCUSDT">BTC/USDT</option><option value="ETHUSDT">ETH/USDT</option><option value="SOLUSDT">SOL/USDT</option></select></div>
+<div class="form-group"><label class="form-label">{{t.timeframe}}</label><select v-model="form.timeframe" class="form-control"><option value="1m">1m</option><option value="5m">5m</option><option value="15m">15m</option><option value="1h">1h</option><option value="4h">4h</option><option value="1d">1D</option></select></div>
+<div class="form-group"><label class="form-label">{{t.startDate}}</label><input type="date" v-model="form.startDate" class="form-control"></div>
+</div>
+<button class="btn btn-primary" @click="importCandles" :disabled="loading">{{loading?t.importing:t.import2}}</button>
+</div></div>
+<div v-if="importResult" :class="['card',importResult.status==='success'?'success-box':'error-box']"><div class="card-body">{{importResult.status==='success'?importResult.imported+' '+t.candlesImported:t.error+': '+importResult.error}}</div></div>
+</div>
+
+<!-- Settings -->
+<div v-if="currentPage==='settings'">
+<div class="page-header"><h1 class="page-title">{{t.settings}}</h1></div>
+<div class="card"><div class="card-header">{{t.exchangeConfig}}</div><div class="card-body">
+<div class="grid-2">
+<div class="form-group"><label class="form-label">API Key</label><input v-model="config.api_key" type="text" class="form-control"></div>
+<div class="form-group"><label class="form-label">API Secret</label><input v-model="config.api_secret" type="text" class="form-control"></div>
+<div class="form-group"><label class="form-label">{{t.testnet}}</label><select v-model="config.testnet" class="form-control"><option :value="true">{{t.yes}}</option><option :value="false">{{t.no}}</option></select></div>
+<div class="form-group"><label class="form-label">{{t.balance}}</label><input v-model="config.balance" type="number" class="form-control"></div>
+</div>
+<button class="btn btn-primary" @click="saveConfig">{{t.save}}</button>
+</div></div>
+<div class="card"><div class="card-header">{{t.llmConfig}}</div><div class="card-body">
+<div class="grid-2">
+<div class="form-group"><label class="form-label">API URL</label><input v-model="config.llm_url" type="text" class="form-control" placeholder="http://43.161.253.171:3000/v1"></div>
+<div class="form-group"><label class="form-label">{{t.apiFormat}}</label><select v-model="config.llm_api_format" class="form-control"><option value="anthropic">Anthropic</option><option value="openai">OpenAI</option></select></div>
+</div>
+<div class="form-group"><label class="form-label">API Key {{config.llm_has_key?'('+t.configured+')':'('+t.notSet+')'}}</label><input v-model="config.llm_api_key" type="text" class="form-control"></div>
+<div class="form-group"><label class="form-label">{{t.model}}</label><input v-model="config.llm_model" type="text" class="form-control" placeholder="MiniMax-M2.5"></div>
+<div class="flex gap-2">
+<button class="btn btn-primary" @click="saveConfig">{{t.save}}</button>
+<button class="btn btn-success" @click="testLLM">{{t.testConnection}}</button>
+</div>
+</div></div>
+<div v-if="testResult" class="card" :style="testResult.includes('OK')?'border-color:#3fb950':'border-color:#f85149'"><div class="card-body" :style="testResult.includes('OK')?'color:#3fb950':'color:#f85149'">{{testResult}}</div></div>
+</div>
+
+</main>
+</div>
+</div>
+
+<script>
+const{createApp,ref,onMounted}=Vue
+const API=''
+
+const t = {
+dashboard: "\u4eea\u8868\u76d8",
+backtest: "\u56de\u6d4b",
+strategies: "\u7b56\u7565",
+aiGenerator: "AI\u751f\u6210",
+routes: "\u8def\u7531",
+indicators: "\u6307\u6807",
+liveTrading: "\u5b9e\u76d8",
+paperTrading: "\u6a21\u62df\u5b9e\u76d8",
+optimization: "\u4f18\u5316",
+monteCarlo: "\u8499\u7279\u5361\u6d1b",
+importCandles: "\u5bfc\u5165K\u7ebf",
+settings: "\u8bbe\u7f6e",
+backtests: "\u56de\u6d4b\u6b21\u6570",
+candles: "K\u7ebf\u6570\u636e",
+systemStatus: "\u7cfb\u7edf\u72b6\u6001",
+running: "\u8fd0\u884c\u4e2d",
+connected: "\u5df2\u8fde\u63a5",
+configured: "\u5df2\u914d\u7f6e",
+notConfigured: "\u672a\u914d\u7f6e",
+quickStart: "\u5feb\u901f\u5f00\u59cb",
+step1: "\u5728\u8bbe\u7f6e\u9875\u9762\u914d\u7f6e\u60a8\u7684API",
+step2: "\u521b\u5efa\u6216\u5bfc\u5165\u7b56\u7565",
+step3: "\u914d\u7f6e\u8def\u7531",
+step4: "\u8fd0\u884c\u56de\u6d4b",
+step5: "\u542f\u52a8\u5b9e\u76d8\u4ea4\u6613",
+backend: "\u540e\u7aef",
+database: "\u6570\u636e\u5e93",
+configuration: "\u914d\u7f6e",
+symbol: "\u4ea4\u6613\u5bf9",
+timeframe: "\u65f6\u95f4\u7ebf",
+startDate: "\u8d77\u59cb\u65e5\u671f",
+endDate: "\u7ed3\u675f\u65e5\u671f",
+startBacktest: "\u5f00\u59cb\u56de\u6d4b",
+running2: "\u8fd0\u884c\u4e2d...",
+results: "\u7ed3\u679c",
+totalReturn: "\u603b\u6536\u76ca\u7387",
+totalTrades: "\u4ea4\u6613\u6b21\u6570",
+winRate: "\u80dc\u7387",
+candles2: "K\u7ebf\u6570\u91cf",
+tradeHistory: "\u4ea4\u6613\u5386\u53f2",
+time: "\u65f6\u95f4",
+type: "\u7c7b\u578b",
+price: "\u4ef7\u683c",
+pnl: "\u76c8\u4e8f",
+history: "\u5386\u53f2\u8bb0\u5f55",
+noHistory: "\u6682\u65e0\u56de\u6d4b\u8bb0\u5f55",
+date: "\u65e5\u671f",
+return: "\u6536\u76ca",
+trades: "\u4ea4\u6613",
+strategyList: "\u7b56\u7565\u5217\u8868",
+noStrategies: "\u6682\u65e0\u7b56\u7565",
+name: "\u540d\u79f0",
+type: "\u7c7b\u578b",
+action: "\u64cd\u4f5c",
+custom: "\u81ea\u5b9a\u4e49",
+view: "\u67e5\u770b",
+code: "\u4ee3\u7801",
+generateStrategy: "\u751f\u6210\u65b0\u7b56\u7565",
+describe: "\u63cf\u8ff0\u60a8\u7684\u4ea4\u6613\u7b56\u7565",
+generate: "\u751f\u6210\u7b56\u7565",
+pleaseConfigLLM: "\u8bf7\u5148\u5728\u8bbe\u7f6e\u9875\u9762\u914d\u7f6eLLM API",
+generating: "AI\u6b63\u5728\u751f\u6210\u7b56\u7565...",
+generated: "\u5df2\u751f\u6210",
+save: "\u4fdd\u5b58",
+currentRoutes: "\u5f53\u524d\u8def\u7531",
+addRoute: "\u6dfb\u52a0\u8def\u7531",
+noRoutes: "\u6682\u65e0\u8def\u7531\u914d\u7f6e",
+exchange: "\u4ea4\u6613\u6240",
+add: "\u6dfb\u52a0",
+availableIndicators: "\u53ef\u7528\u6307\u6807",
+fullName: "\u5168\u79f0",
+category: "\u7c7b\u522b",
+usage: "\u4f7f\u7528\u793a\u4f8b",
+activeSessions: "\u6d3b\u8dc3\u4f1a\u8bdd",
+noSessions: "\u6682\u65e0\u6d3b\u8dc3\u4f1a\u8bdd",
+startSession: "\u542f\u52a8\u4f1a\u8bdd",
+start: "\u542f\u52a8",
+stop: "\u505c\u6b62",
+warning: "\u6ce8\u610f",
+warn1: "\u5b9e\u76d8\u4ea4\u6613\u6d89\u53ca\u771f\u5b9e\u8d44\u91d1",
+warn2: "\u5efa\u8bae\u5148\u7528\u6d4b\u8bd5\u7f51\u8fdb\u884c\u6d4b\u8bd5",
+warn3: "\u786e\u4fddAPI\u5177\u6709\u4ea4\u6613\u6743\u9650",
+warn4: "\u6a21\u62df\u4ea4\u6613\u4f7f\u7528\u865a\u62df\u8d44\u91d1",
+warn5: "\u65e0\u9700\u771f\u5b9e\u8d44\u91d1\u98ce\u9669",
+warn6: "\u7528\u4e8e\u6d4b\u8bd5\u4ea4\u6613\u7b56\u7565",
+paramOptimization: "\u53c2\u6570\u4f18\u5316",
+startOptimization: "\u5f00\u59cb\u4f18\u5316",
+running3: "\u4f18\u5316\u4e2d...",
+bestParams: "\u6700\u4f73\u53c2\u6570",
+allResults: "\u6240\u6709\u7ed3\u679c",
+params: "\u53c2\u6570",
+simulation: "\u4eff\u771f",
+startSimulation: "\u5f00\u59cb\u4eff\u771f",
+running4: "\u4eff\u771f\u4e2d...",
+results2: "\u7ed3\u679c",
+worst: "\u6700\u5dee\u60c5\u51b5",
+median: "\u4e2d\u4f4d\u6570",
+best: "\u6700\u4f73\u60c5\u51b5",
+importFromExchange: "\u4ece\u4ea4\u6613\u6240\u5bfc\u5165",
+importing: "\u5bfc\u5165\u4e2d...",
+import2: "\u5bfc\u5165",
+candlesImported: "\u6761K\u7ebf\u5df2\u5bfc\u5165",
+error: "\u9519\u8bef",
+exchangeConfig: "\u4ea4\u6613\u914d\u7f6e",
+testnet: "\u6d4b\u8bd5\u7f51",
+yes: "\u662f",
+no: "\u5426",
+balance: "\u59cb\u59cb\u8d44\u91d1",
+llmConfig: "LLM API \u914d\u7f6e",
+apiFormat: "API \u683c\u5f0f",
+model: "\u6a21\u578b\u540d\u79f0",
+notSet: "\u672a\u8bbe\u7f6e",
+testConnection: "\u6d4b\u8bd5\u8fde\u63a5",
+mode: "\u6a21\u5f0f",
+live: "\u5b9e\u76d8",
+paper: "\u6a21\u62df",
+status: "\u72b6\u6001",
+active: "\u8fd0\u884c\u4e2d",
+stopped: "\u5df2\u505c\u6b62",
+equity: "\u8d44\u91d1\u66f2\u7ebf",
+orders: "\u4ea4\u6613\u8ba2\u5355",
+noOrders: "\u6682\u65e0\u8ba2\u5355",
+side: "\u65b9\u5411",
+qty: "\u6570\u91cf",
+sessionStarted: "\u4f1a\u8bdd\u5df2\u542f\u52a8",
+sessionStopped: "\u4f1a\u8bdd\u5df2\u505c\u6b62"
+}
+
+const api={get:async(u)=>(await fetch(API+u)).json(),post:async(u,d)=>(await fetch(API+u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)})).json()}
+
+let chart=null
+
+const app=createApp({
+setup(){
+const currentPage=ref("dashboard")
+const navItems=[
+{id:"dashboard",label:t.dashboard,icon:"\ud83d\udcca"},
+{id:"backtest",label:t.backtest,icon:"\ud83d\udcc8"},
+{id:"strategies",label:t.strategies,icon:"\ud83d\udccb"},
+{id:"ai",label:t.aiGenerator,icon:"\u2728"},
+{id:"routes",label:t.routes,icon:"\ud83d\uddfa"},
+{id:"indicators",label:t.indicators,icon:"\ud83d\udcc9"},
+{id:"live",label:t.liveTrading,icon:"\ud83d\ude80"},
+{id:"paper",label:t.paperTrading,icon:"\ud83c\udfaf"},
+{id:"optimization",label:t.optimization,icon:"\u2699"},
+{id:"montecarlo",label:t.monteCarlo,icon:"\ud83c\udfb2"},
+{id:"candles",label:t.importCandles,icon:"\ud83d\udce5"},
+{id:"settings",label:t.settings,icon:"\u2699"}
+]
+
+const loading=ref(false)
+const result=ref(null)
+const trades=ref([])
+const sessions=ref([])
+const stats=ref({totalStrategies:0,totalBacktests:0,totalCandles:0,activeRoutes:0})
+const config=ref({})
+const strategies=["RSI","MACD","EMA_CROSS","BOLLINGER","STOCH"]
+const form=ref({symbol:"BTCUSDT",strategy:"RSI",timeframe:"1h",startDate:"2025-01-01",endDate:"2025-04-01",exchange:"Binance",balance:10000})
+const testResult=ref("")
+const best=ref(null)
+const optResults=ref([])
+const mcResult=ref(null)
+const routes=ref([])
+const newRoute=ref({exchange:"Binance",symbol:"BTCUSDT",strategy:"RSI",timeframe:"1h"})
+const strategiesList=ref([])
+const selectedStrategy=ref(null)
+const indicators=[{name:"RSI",full_name:"Relative Strength Index",category:"Momentum"},{name:"MACD",full_name:"Moving Average Convergence Divergence",category:"Trend"},{name:"EMA",full_name:"Exponential Moving Average",category:"Trend"},{name:"SMA",full_name:"Simple Moving Average",category:"Trend"},{name:"BBANDS",full_name:"Bollinger Bands",category:"Volatility"},{name:"STOCH",full_name:"Stochastic Oscillator",category:"Momentum"},{name:"ADX",full_name:"Average Directional Index",category:"Trend"},{name:"ATR",full_name:"Average True Range",category:"Volatility"}]
+const aiPrompt=ref("")
+const aiLoading=ref(false)
+const aiResult=ref(null)
+const aiError=ref("")
+const importResult=ref(null)
+const liveSessions=ref([])
+const paperSessions=ref([])
+const activeSession=ref(null)
+const liveOrders=ref([])
+const liveEquity=ref([])
+
+onMounted(async()=>{
+config.value=await api.get("/api/config")
+const s=await api.get("/api/strategies")
+strategiesList.value=s.strategies||[]
+stats.value.totalStrategies=s.strategies?.length||0
+const bt=await api.get("/api/backtest/sessions")
+sessions.value=bt.sessions||[]
+stats.value.totalBacktests=bt.sessions?.length||0
+const cd=await api.get("/api/candles/BTCUSDT")
+stats.value.totalCandles=cd.count||0
+routes.value=(await api.get("/api/routes")).routes||[]
+stats.value.activeRoutes=routes.value.length
+await loadLiveSessions()
+initChart()
+})
+
+const initChart=()=>{
+const container=document.getElementById('chart-container')
+if(container){
+chart=LightweightCharts.createChart(container,{width:container.clientWidth,height:400,layout:{background:{type:'solid',color:'#161b22'},textColor:'#d1d4dc'},grid:{vertLines:{color:'#30363d'},horzLines:{color:'#30363d'}},crosshair:{mode:LightweightCharts.CrosshairMode.Normal},timeScale:{borderColor:'#30363d'}})
+chart.addAreaSeries({topColor:'rgba(88,166,255,0.56)',bottomColor:'rgba(88,166,255,0.04)',lineColor:'#58a6ff',lineWidth:2}).setData([])
+window.addEventListener('resize',()=>{if(chart)chart.resize(container.clientWidth,400)})
+}
+}
+
+const runBacktest=async()=>{
+loading.value=true
+const data=await api.post("/api/backtest",{symbol:form.value.symbol,strategy:form.value.strategy,startDate:form.value.startDate,endDate:form.value.endDate})
+if(data.status==="success"){
+result.value=data.result
+trades.value=data.trades||[]
+updateChart(data.equityCurve)
+sessions.value=(await api.get("/api/backtest/sessions")).sessions||[]
+}
+loading.value=false
+}
+
+const updateChart=(equityData)=>{
+if(!chart||!equityData)return
+chart.addAreaSeries({topColor:'rgba(88,166,255,0.56)',bottomColor:'rgba(88,166,255,0.04)',lineColor:'#58a6ff',lineWidth:2}).setData(equityData.map((v,i)=>({time:i,value:v})))
+chart.timeScale().fitContent()
+}
+
+const saveConfig=async()=>{await api.post("/api/config",config.value);testResult.value=t.saved||"Saved!"}
+const testLLM=async()=>{testResult.value=t.testing||"Testing...";const data=await api.post("/api/llm/test",{url:config.value.llm_url,api_key:config.value.llm_api_key,model:config.value.llm_model,api_format:config.value.llm_api_format});testResult.value=data.status==="success"?"OK":"Failed: "+data.error}
+const runOptimization=async()=>{loading.value=true;const data=await api.post("/api/optimization",{symbol:form.value.symbol,strategy:form.value.strategy,startDate:form.value.startDate,endDate:form.value.endDate});if(data.status==="success"){best.value=data.best;optResults.value=data.results||[]}loading.value=false}
+const runMonteCarlo=async()=>{loading.value=true;const data=await api.post("/api/monte-carlo",{symbol:form.value.symbol,strategy:form.value.strategy,startDate:form.value.startDate,endDate:form.value.endDate});if(data.status==="success"){mcResult.value=data.results}loading.value=false}
+const importCandles=async()=>{loading.value=true;importResult.value=await api.post("/api/candles/import",{symbol:form.value.symbol,timeframe:form.value.timeframe,start_date:form.value.startDate});loading.value=false}
+const addRoute=async()=>{routes.value.push({...newRoute.value});testResult.value=t.routeAdded||"Route added"}
+const viewStrategy=async(s)=>{selectedStrategy.value=await api.get("/api/strategy/"+s.name)}
+const generateStrategy=async()=>{if(!config.value.llm_has_key){aiError.value=t.pleaseConfigLLM;return}aiLoading.value=true;aiError.value="";aiResult.value=null;const data=await api.post("/api/ai/generate",{prompt:aiPrompt.value});if(data.status==="success"){aiResult.value=data}else{aiError.value=data.error}aiLoading.value=false}
+const saveAiStrategy=async()=>{aiResult.value=null;aiPrompt.value="";testResult.value=t.strategySaved||"Strategy saved"}
+const startLiveSession=async(mode)=>{loading.value=true;const data=await api.post("/api/live/start",{exchange:form.value.exchange,symbol:form.value.symbol,strategy:form.value.strategy,timeframe:form.value.timeframe,balance:form.value.balance,mode:mode});if(data.status==="success"){testResult.value=data.message;await loadLiveSessions()}loading.value=false}
+const stopSession=async(id)=>{const data=await api.post("/api/live/stop",{session_id:id});if(data.status==="success"){testResult.value=data.message;await loadLiveSessions()}}
+const loadLiveSessions=async()=>{const data=await api.get("/api/live/sessions");liveSessions.value=(data.sessions||[]).filter(s=>s.mode==="live");paperSessions.value=(data.sessions||[]).filter(s=>s.mode==="paper")}
+
+return{currentPage,navItems,loading,result,trades,sessions,stats,config,strategies,form,testResult,best,optResults,mcResult,routes,newRoute,strategiesList,selectedStrategy,indicators,aiPrompt,aiLoading,aiResult,aiError,importResult,liveSessions,paperSessions,liveOrders,liveEquity,t,runBacktest,saveConfig,testLLM,runOptimization,runMonteCarlo,importCandles,addRoute,viewStrategy,generateStrategy,saveAiStrategy,startLiveSession,stopSession,loadLiveSessions}
+}
+})
+app.mount("#app")
+</script>
+</body>
+</html>
